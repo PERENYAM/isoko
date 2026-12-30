@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Isoko</title>
+<meta name="description" content="Isoko: scan a QR code, order or book, and pay with MTN MoMo, Airtel Money, card or cash.">
+<meta name="theme-color" content="#1d6b4a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script src="config.js"></script>
+<script src="api-db.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;600;800&display=swap">
+<style>
+:root{--bg:#f2f5f3;--card:#fff;--ink:#17231d;--mute:#5d6b63;--line:#d9e1dc;--g:#1d6b4a;--gt:#fff;--y:#f4b400;--yt:#2b2100;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1713;--card:#18231d;--ink:#e8f0eb;--mute:#93a49a;--line:#2a3a31;--g:#3fae7f;--gt:#06180f}}
+:root[data-theme="dark"]{--bg:#0f1713;--card:#18231d;--ink:#e8f0eb;--mute:#93a49a;--line:#2a3a31;--g:#3fae7f;--gt:#06180f}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.45 "Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:520px;margin:0 auto;padding:16px 16px 110px}
+h1{font-size:28px;font-weight:800;margin:0;letter-spacing:-.02em}
+h2{font-size:20px;font-weight:600;margin:20px 0 8px}
+p{margin:4px 0}.mute{color:var(--mute);font-size:14px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg button{border:0;background:none;color:var(--mute);font:inherit;font-size:14px;font-weight:600;padding:7px 14px;border-radius:999px;cursor:pointer}
+.seg button.on{background:var(--g);color:var(--gt)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.btn{display:block;width:100%;border:0;border-radius:12px;background:var(--g);color:var(--gt);font:inherit;font-weight:600;padding:14px;cursor:pointer;text-align:center}
+.btn.alt{background:var(--y);color:var(--yt)}
+.btn.line{background:none;color:var(--ink);border:1px solid var(--line)}
+.btn.sm{display:inline-block;width:auto;padding:7px 14px;font-size:14px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.qty{display:flex;align-items:center;gap:10px}
+.qty button{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:18px;cursor:pointer}
+.opt{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0;cursor:pointer;background:var(--card);width:100%;font:inherit;color:var(--ink);text-align:left}
+.opt.on{border:2px solid var(--g)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pcard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:2px}
+.pcard p{margin:0}.pcard .qty{justify-content:center;margin-top:6px}
+.pic{width:100%;aspect-ratio:1/1;border-radius:10px;object-fit:cover;display:flex;align-items:center;justify-content:center;font-size:13px;text-align:center}
+.pic.th{width:56px;height:56px;aspect-ratio:auto;font-size:10px;flex:none}
+input{width:100%;font:inherit;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin:6px 0}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--line)}
+.bar>div{max-width:520px;margin:0 auto}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 10px;border-radius:999px;background:var(--y);color:var(--yt)}
+.tag.ok{background:var(--g);color:var(--gt)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.icobtn{border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:14px;border-radius:999px;padding:6px 10px;cursor:pointer;line-height:1.2}
+.nw{position:sticky;top:0;z-index:5;background:#8a2b1d;color:#fff;font-size:14px;font-weight:600;padding:8px 12px;border-radius:10px;margin-bottom:10px;text-align:center}
+svg.qr{width:150px;height:150px;background:#fff;border-radius:8px;padding:8px;display:block;margin:8px auto}
+</style>
+<script src="vendor/jsQR.min.js"></script>
+<script src="vendor/qrcode.min.js"></script>
+</head>
+<body>
+<main>
+<div id="nw" class="nw" role="status" hidden>Connection lost — changes are not being saved. Retrying…</div>
+<div class="top"><div style="display:flex;align-items:center;gap:10px"><svg width="38" height="38" viewBox="0 0 36 36" role="img" aria-label="Isoko logo"><rect width="36" height="36" rx="10" fill="var(--g)"/><path d="M8 15l2-6h16l2 6c0 2-1.6 3-3.5 3S21 17 20 15c-1 2-2.4 3-4 3s-3-1-4-3c-1 2-2.5 3-4.5 3S8 17 8 15z" fill="var(--gt)"/><rect x="10" y="19" width="16" height="9" rx="1.5" fill="var(--y)"/></svg><h1>Isoko</h1></div>
+<div class="seg" role="tablist"><button id="tc" onclick="setRole('c')">Customer</button><button id="tb" onclick="setRole('b')">Business</button></div></div>
+<div style="display:flex;justify-content:flex-end;align-items:center;gap:6px;margin:-4px 0 8px"><button id="th" class="icobtn" type="button" onclick="cycleTheme()" aria-label="Toggle theme">🌓</button><span aria-hidden="true">🌐</span><select id="lang" aria-label="Language" onchange="setLang(this.value)" style="width:auto;font:inherit;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)"><option value="en">English</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="es">Español</option><option value="rw">Kinyarwanda</option></select></div>
+<div id="app"></div>
+</main>
+<script>
+const D={
+bistro:{name:'Kigali Bistro',type:'Restaurant',subscriptionStatus:'demo_active',subscriptionStartedAt:'2026-01-01T00:00:00.000Z',subscriptionExpiresAt:'2027-01-01T00:00:00.000Z',email:'bistro@demo.rw',pw:'54561f85767d4abecaff8e212e95c5851a404a63cdf0a1165f35142ffc28765a',pm:{num:'078 100 2000',code:'123456',air:'072 300 4000',card:''},on:'Dine in',items:[['Goat brochettes plate',4500],['Isombe with rice',3500],['Grilled tilapia',7000],['Passion fruit juice',1500],['Rwandan coffee',1200]]},
+market:{name:'Nyabugogo Fresh Market',type:'Supermarket',subscriptionStatus:'demo_active',subscriptionStartedAt:'2026-01-01T00:00:00.000Z',subscriptionExpiresAt:'2027-01-01T00:00:00.000Z',email:'market@demo.rw',pw:'bed5f6a42c9911986640161fe2934cb16fed6bcb2b03eb5a440b08db897dba0f',pm:{num:'078 200 3000',code:'654321',air:'072 400 5000',card:'Card ending 4242'},on:'Pick up in store',items:[['Tomatoes, 1 kg',1200],['Rice, 5 kg',8500],['Milk, 1 litre',900],['Eggs, tray of 30',4800],['Cooking oil, 3 litres',7500]]}
+};
+const qrBusiness=(()=>{try{const v=new URLSearchParams(location.search).get('business');return v&&/^[a-z0-9_]{1,80}$/i.test(v)?v:null}catch(e){return null}})();
+let role='c',step='scan',biz='bistro',cart={},mode='deliver',pay='num',orders=[],last=null,authed=null,authedAt=0,authTab='in',pend=null,newItemFile=null,qrApplied=false,flags={};
+const $=id=>document.getElementById(id),R=n=>n.toLocaleString('en-US')+' RWF';
+const sub=()=>D[biz].items.reduce((s,it,i)=>s+(cart[i]||0)*it[1],0);
+const fee=()=>mode==='deliver'?1000:0;
+function setRole(r){role=r;clearDrafts();if(r==='c'){step='scan';cart={}}draw()}
+function draw(){stopScan();$('tc').className=role==='c'?'on':'';$('tb').className=role==='b'?'on':'';$('app').innerHTML=backBar()+(role==='c'?cust():bus());restoreDrafts()}
+const draft={};
+const clearDrafts=()=>{for(const k in draft)delete draft[k];newItemFile=null};
+document.addEventListener('input',e=>{const t=e.target;if(t&&t.id&&$('app').contains(t)&&t.tagName!=='SELECT')draft[t.id]=t.type==='checkbox'?t.checked:t.value});
+document.addEventListener('change',e=>{const t=e.target;if(t&&t.id&&$('app').contains(t)&&(t.type==='checkbox'||t.tagName==='SELECT'))draft[t.id]=t.type==='checkbox'?t.checked:t.value});
+function restoreDrafts(){document.querySelectorAll('#app input[id],#app select[id]').forEach(el=>{if(!(el.id in draft)||el.type==='file')return;if(el.type==='checkbox')el.checked=!!draft[el.id];else el.value=draft[el.id]})}
+const cashOk=B=>B.cash!==false&&(mode==='site'||sub()+fee()<=(B.limit??10000));
+const cashNote=B=>B.cash===false?'<p class="mute">This business takes mobile money only.</p>':'<p class="mute">Cash on delivery is only for orders up to '+R(B.limit??10000)+'. For this order, please pay by mobile money.</p>';
+let bview='o';
+function bnav(B){const exp=B.subscriptionExpiresAt?new Date(B.subscriptionExpiresAt):null,expired=exp&&exp.getTime()<Date.now();return `<div class="row"><b>${B.name}</b><button class="btn sm line" onclick="logout()">Log out</button></div><div class="card"><div class="row"><b>Annual Isoko partnership</b><span class="tag ${expired?'':'ok'}">${expired?'Renewal due':'Active'}</span></div><p class="mute">Registration: ${R(FEE)} per year · ${exp?'Renews by '+exp.toLocaleDateString('en-GB'):'Payment status requires verification'} · Commission: ${COM}% per transaction.</p></div><div class="seg" style="margin:10px 0"><button class="${bview==='o'?'on':''}" onclick="bview='o';draw()">Orders</button><button class="${bview==='h'?'on':''}" onclick="bview='h';draw()">History &amp; revenue</button></div>`}
+function saveCash(){const l=parseInt($('cl').value,10);if(!(l>=0)){$('cr').textContent='Enter the maximum cash amount in RWF.';return}
+D[biz].cash=$('cc').checked;D[biz].limit=l;saveBiz(biz);$('cr').textContent='Saved.'}
+function noShow(id){const o=orders.find(o=>String(o.id)===String(id));if(!o)return;o.ns=true;saveOrder(o);if(o.ph){if(db)db.doc('flags/'+o.ph).set({n:1}).catch(()=>{});else{flags[o.ph]=1;sv('isoko_F',flags)}}draw()}
+function hist(B,mine){const ok=mine.filter(o=>!o.ns),tot=ok.reduce((s,o)=>s+o.total,0),cash=ok.filter(o=>o.pay==='cash').reduce((s,o)=>s+o.total,0),mm=tot-cash,cm=Math.round(tot*COM/100),owed=Math.round(cash*COM/100);
+const days={};ok.forEach(o=>{const d=o.t?new Date(o.t).toLocaleDateString('en-GB',{day:'numeric',month:'short'}):'Earlier';days[d]=(days[d]||0)+o.total});
+const ks=Object.keys(days).slice(0,7).reverse(),mx=Math.max(1,...ks.map(k=>days[k]));
+const cd=(l,v,n)=>`<div class="card" style="margin:0"><p class="mute">${l}</p><b style="font-size:20px">${R(v)}</b><p class="mute">${n}</p></div>`;
+return `<h2>Revenue</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${cd('Total sales',tot,ok.length+' orders')}${cd('You earned',tot-cm,'after '+COM+'% commission')}${cd('Mobile money in',mm,'paid through Isoko')}${cd('Cash in',cash,'paid directly to you')}</div>
+<div class="card"><p class="mute">Isoko commission: ${R(cm)}. Owed on cash orders: <b>${R(owed)}</b>, deducted from your next mobile money payout.</p></div>
+<h2>Sales by day</h2><div class="card">${ks.length?ks.map(k=>`<div class="row" style="margin:6px 0"><span class="mute" style="width:56px">${k}</span><div style="flex:1;background:var(--bg);border-radius:6px"><div style="width:${Math.max(3,days[k]/mx*100)}%;background:var(--g);height:14px;border-radius:6px"></div></div><b style="font-size:13px">${R(days[k])}</b></div>`).join(''):'<p class="mute">No sales yet.</p>'}</div>
+<h2>All transactions</h2>${mine.length?mine.map(o=>`<div class="card row"><div><b>#${o.id}</b> <span class="mute">${o.t?new Date(o.t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''}</span><p class="mute">${o.l}</p><p class="mute">${o.pay==='cash'?'Cash':'Mobile money'}${o.ns?' · No-show':''}</p></div><b>${R(o.total)}</b></div>`).join(''):'<div class="card mute">No transactions yet.</div>'}`}
+const IM={};
+const EM=[['brochette','🍢'],['isombe','🥬'],['tilapia','🐟'],['fish','🐟'],['juice','🧃'],['coffee','☕'],['tea','🍵'],['tomato','🍅'],['rice','🍚'],['milk','🥛'],['egg','🥚'],['oil','🫒'],['bread','🍞'],['meat','🥩'],['chicken','🍗'],['beer','🍺'],['water','💧'],['soda','🥤'],['potato','🥔'],['banana','🍌'],['sugar','🍬'],['pizza','🍕'],['burger','🍔']];
+function pic(it){const im=it[2]&&IM[it[2]];if(!im)return `<div class="pic" role="img" aria-label="${it[0]}" style="background:var(--line);color:var(--mute)">No photo yet</div>`;if(im)return `<img class="pic" src="${im}" alt="${it[0]}">`;
+const n=it[0].toLowerCase(),e=(EM.find(x=>n.includes(x[0]))||[0,'🛒'])[1];let h=0;for(const c of it[0])h=(h*31+c.charCodeAt(0))%360;
+return `<div class="pic" role="img" aria-label="${it[0]}" style="background:hsl(${h} 55% 85%)">${e}</div>`}
+function readImg(file){return new Promise(res=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,360/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.7))};im.onerror=()=>res('');im.src=u})}
+function saveImg(id,d){IM[id]=d;if(db)db.doc('img/'+id).set({d}).catch(()=>{});else sv('isoko_I',IM)}
+function chgPhoto(i){const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=async()=>{const fl=f.files[0];if(!fl)return;const d=await readImg(fl);if(!d)return;const id=biz+'_'+Date.now().toString(36);saveImg(id,d);D[biz].items[i][2]=id;saveBiz(biz);draw()};f.click()}
+function backBar(){let t='';if(role==='c'){const P={menu:'scan',pay:'menu',confirm:'pay'};if(P[step])t="step='"+P[step]+"'"}else if(authTab==='feepin')t="authTab='fee'";
+return t?`<button class="btn sm line" style="margin-bottom:8px" onclick="${t};draw()">← Back</button>`:''}
+function scan(b){biz=b;cart={};mode='deliver';pay=A(D[b])[0]||'cash';step='menu';clearDrafts();draw()}
+function chg(i,d){cart[i]=Math.max(0,(cart[i]||0)+d);draw()}
+function cust(){if(step==='done'&&last&&last.fin)return doneFin();
+if(step==='scan')return `<p class="mute">Customers scan the code displayed at the business. Try one:</p>
+${Object.keys(D).map(b=>`<div class="card"><p><b>${D[b].name}</b></p><p class="mute">${D[b].type}</p><div style="height:10px"></div><button class="btn" onclick="scan('${b}')">Scan this business’s QR code</button></div>`).join('')}${mineList()}`;
+const B=D[biz];
+if(step==='menu'){const n=Object.values(cart).reduce((a,b)=>a+b,0);
+return `<h2 style="margin-top:4px">${B.name}</h2><p class="mute">${B.type}. Add what you want, then check out.</p>
+<div class="grid">${B.items.map((it,i)=>`<div class="pcard">${pic(it)}<b>${it[0]}</b><p class="mute">${R(it[1])}</p><div class="qty"><button aria-label="Remove one" onclick="chg(${i},-1)">−</button><span>${cart[i]||0}</span><button aria-label="Add one" onclick="chg(${i},1)">+</button></div></div>`).join('')}</div>
+<div class="bar"><div><button class="btn alt" ${n?'':'disabled style="opacity:.5"'} onclick="${n?"step='pay';draw()":''}">${n?`Check out · ${R(sub())}`:'Add an item to continue'}</button></div></div>`}
+if(step==='confirm')return confirmScr();
+if(step==='wait')return '<div class="card" style="text-align:center"><h2>Approving your payment…</h2><p class="mute">Please wait a moment.</p></div>';
+if(step==='pay'){
+const M=A(B);if(!M.includes(pay)&&!(pay==='cash'&&cashOk(B)))pay=M[0]||'cash';
+return `<h2 style="margin-top:4px">Check out</h2>
+<div class="card"><b>How do you want it?</b>
+<button class="opt ${mode==='deliver'?'on':''}" onclick="mode='deliver';draw()">Delivery <span class="mute">+1,000 RWF</span></button>
+<button class="opt ${mode==='site'?'on':''}" onclick="mode='site';draw()">${B.on} <span class="mute">no fee</span></button>
+${mode==='deliver'?'<input id="addr" placeholder="Delivery address, e.g. KG 11 Ave, Kimironko">':''}</div>
+<div class="card"><b>Pay with</b>
+${M.map(m=>`<button class="opt ${pay===m?'on':''}" onclick="pay='${m}';draw()">${PL[m]}</button>`).join('')}
+${cashOk(B)?`<button class="opt ${pay==='cash'?'on':''}" onclick="pay='cash';draw()">${mode==='deliver'?'Cash on delivery':'Pay at the venue'}</button>`:cashNote(B)}
+<input id="ph" inputmode="tel" placeholder="${pay==='air'?'Your Airtel number, e.g. 072 123 4567':'Your phone number, e.g. 078 123 4567'}"><p class="mute">Enter only your own number. ${B.name}’s account is filled in automatically. ${pay==='cash'?'We use your number to reach you about this order.':'We’ll send a message to that number to confirm.'}</p><p id="pe" class="mute" role="alert"></p></div>
+<div class="bar"><div><button class="btn alt" onclick="startPay()">Pay ${R(sub()+fee())}</button><p class="mute" style="text-align:center;margin-top:6px">Demo only: no real payment is made.</p></div></div>`}
+return `<div class="card" style="text-align:center"><span class="tag ok">${last.pay==='cash'?'Order sent':'Payment approved'}</span><h2>${last.mode==='deliver'?'Your order is on its way':'Your order is being prepared'}</h2><p>Order #${last.id} from ${B.name}.</p><p><b>About ${last.eta} minutes</b> ${last.mode==='deliver'?'to reach you at '+last.addr:'until it’s ready'}.</p><p class="mute">${last.pay==='cash'?(last.mode==='deliver'?'Pay in cash when it arrives.':'Pay at the venue.'):'We also sent this to '+last.phone+'.'}${last.mode==='deliver'?' The time is estimated from your address.':''}</p>${last.code?ticket(last):''}${finBox()}</div>
+<button class="btn" onclick="setRole('b')">See it on the business side</button><div style="height:10px"></div><button class="btn line" onclick="setRole('c')">Start over</button>`}
+function place(){const B=D[biz];
+const l=B.items.map((it,i)=>cart[i]?cart[i]+' × '+it[0]:'').filter(Boolean).join(', ');
+last={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),biz,l,total:sub()+fee(),commissionRate:COM,commissionAmount:Math.round((sub()+fee())*COM/100),netBusinessAmount:(sub()+fee())-Math.round((sub()+fee())*COM/100),mode,pay,done:false,code:mode==='site'?'ISO-'+(1000+Math.floor(Math.random()*9000)):'',phone:pend.phone,ph:pend.ph,t:Date.now(),ns:false,fin:false,fa:0,addr:pend.addr,eta:pend.eta};orders.unshift(last);saveOrder(last);keep(last);clearDrafts();step='done';draw()}
+function qr(s){if(window.qrcode){const code=window.qrcode(0,'M');code.addData(window.location.origin+window.location.pathname+'?business='+encodeURIComponent(String(s)));code.make();return code.createSvgTag(5,4).replace('<svg','<svg class="qr" role="img" aria-label="Business QR code"')}return '<p class="mute">QR library unavailable. Connect to the internet to generate the business QR.</p>'}
+function login(){let t=authTab;if((t==='fee'||t==='feepin'||t==='feewait')&&!preg){authTab=t='in'}if(t==='fee'||t==='feepin'||t==='feewait')return feeScr(t);
+return `<div class="seg" style="margin:4px 0 8px"><button class="${t==='in'?'on':''}" onclick="authTab='in';draw()">Log in</button><button class="${t==='reg'?'on':''}" onclick="authTab='reg';draw()">Register business</button></div>`+(t==='in'?`<div class="card"><b>Business log in</b><p class="mute">Demo accounts: bistro@demo.rw / bistro123 or market@demo.rw / market123</p><input id="le" type="email" placeholder="Email" autocomplete="username"><input id="lp" type="password" placeholder="Password" autocomplete="current-password"><p id="lerr" class="mute" role="alert"></p><button class="btn" onclick="doLogin()">Log in</button></div>`:`<div class="card"><b>Register your business</b><input id="rn" placeholder="Business name"><select id="rt" style="width:100%;font:inherit;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin:6px 0"><option value="Restaurant">Restaurant</option><option value="Supermarket">Supermarket</option><option value="Hotel">Hotel</option><option value="Shop">Shop</option><option value="Other service provider">Other service provider</option><option value="Pharmacy">Pharmacy</option><option value="Salon">Salon</option></select><input id="rem" type="email" placeholder="Email for logging in"><input id="rp" type="password" placeholder="Password (4+ characters)"><p class="mute"><b>How will customers pay you?</b> Add at least one.</p><input id="rm" inputmode="tel" placeholder="MoMo number (optional)"><input id="rc" inputmode="numeric" placeholder="MoMo Pay code (optional)"><input id="ra" inputmode="tel" placeholder="Airtel Money number, 072 or 073 (optional)"><input id="rk" inputmode="numeric" placeholder="Card number (optional)"><p id="re" class="mute" role="alert"></p><p class="mute">Next step: an annual registration fee of ${R(FEE)}. Isoko then collects ${COM}% commission on eligible transactions.</p><button class="btn" onclick="reg()">Continue to payment</button></div>`)}
+async function reg(){const n=$('rn').value.trim(),m=$('rm').value.trim(),c=$('rc').value.trim(),a=$('ra').value.trim(),k4=$('rk').value.replace(/\D/g,''),em=$('rem').value.trim().toLowerCase(),p=$('rp').value,t=$('rt').value;
+if(!n||!em.includes('@')||p.length<4){$('re').textContent='Enter your business name, an email and a password of at least 4 characters.';return}
+if(!m&&!c&&!a&&!k4){$('re').textContent='Add at least one way to get paid: MoMo number, MoMo Pay code, Airtel Money number or card.';return}
+if(m&&!/^(\+?250|0)7[89]\d{7}$/.test(m.replace(/\s/g,''))){$('re').textContent='The MoMo number must be an MTN number starting with 078 or 079.';return}
+if(c&&!/^\d{6}$/.test(c)){$('re').textContent='The MoMo Pay code must be exactly 6 digits.';return}
+if(a&&!/^(\+?250|0)7[23]\d{7}$/.test(a.replace(/\s/g,''))){$('re').textContent='The Airtel Money number must start with 072 or 073.';return}
+if(Object.values(D).some(x=>x.email===em)){$('re').textContent='That email is already registered. Log in instead.';return}
+preg={n:cl(n),d:{name:cl(n),type:cl(t),email:cl(em),pw:await H(p),pm:{num:cl(m),code:cl(c),air:cl(a),card:k4?'Card ending '+k4.slice(-4):''},on:t==='Restaurant'?'Dine in':t==='Hotel'?'Room service':t==='Salon'?'Appointments':'Pick up in store',cash:true,limit:10000,items:[]}};authTab='fee';draw()}
+const FEE=50000,COM=5;let preg=null;
+function feeScr(t){
+if(t==='feewait')return '<div class="card" style="text-align:center"><h2>Approving your payment…</h2><p class="mute">Please wait a moment.</p></div>';
+if(t==='feepin')return `<div class="card" style="border:2px solid var(--y)"><b>Payment test mode</b><p>Registration amount: <b>${R(FEE)}</b></p><p class="mute">No real MTN MoMo request is sent in this prototype. Never enter your mobile-money PIN into Isoko. A production release must confirm payment through the provider's server API.</p><button class="btn alt" onclick="feeConfirm()">Simulate successful payment (demo only)</button></div>`;
+return `<div class="card"><span class="tag">Step 2 of 2</span><h2>Partnership fee</h2><p>To open <b>${preg.n}</b> on Isoko, pay an annual registration fee of <b>${R(FEE)}</b>.</p><p class="mute">The registration is valid for 12 months after verified payment. Isoko commission is ${COM}% of each eligible transaction. This prototype only simulates payment.</p><input id="fp" inputmode="tel" placeholder="Your MoMo number, e.g. 078 123 4567"><p id="fe" class="mute" role="alert"></p><button class="btn alt" onclick="feePay()">Pay ${R(FEE)}</button><div style="height:8px"></div><button class="btn line" onclick="authTab='reg';draw()">Back</button></div>`}
+function feePay(){const ph=$('fp').value.replace(/\s/g,'');
+if(!/^(\+?250|0)7[89]\d{7}$/.test(ph)){$('fe').textContent='Use an MTN number starting with 078 or 079, like 078 123 4567.';return}
+preg.fp=ph;authTab='feepin';draw()}
+function feeConfirm(){authTab='feewait';draw();setTimeout(()=>{const now=new Date(),end=new Date(now);end.setFullYear(end.getFullYear()+1);const k='b'+Date.now().toString(36);D[k]={...preg.d,subscriptionStatus:'demo_active',subscriptionPaymentMode:'simulated',subscriptionStartedAt:now.toISOString(),subscriptionExpiresAt:end.toISOString(),registrationFeeRwf:FEE,commissionRate:COM,createdAt:now.toISOString()};preg=null;saveBiz(k);authed=k;authedAt=Date.now();sv('isoko_session',k);clearDrafts();authTab='in';draw()},400)}
+const PL={num:'MTN MoMo number',code:'MoMo Pay code',air:'Airtel Money',card:'Card or international wallet'};
+const A=B=>['num','code','air','card'].filter(m=>B.pm[m]);
+async function doLogin(){const e=$('le').value.trim().toLowerCase(),p=$('lp').value;
+const hp=await H(p),k=Object.keys(D).find(k=>D[k].email===e&&D[k].pw===hp);
+if(!k){$('lerr').textContent='Email or password is wrong. Check them and try again.';return}
+authed=k;authedAt=Date.now();sv('isoko_session',k);clearDrafts();draw()}
+function logout(){authed=null;sv('isoko_session',null);clearDrafts();draw()}
+function savePm(){const n=$('pn').value.trim(),c=$('pc').value.trim(),k=$('pk').value.trim(),a=$('pa').value.trim();
+if(!n&&!c&&!a&&!k){$('pme').textContent='Keep at least one payment method.';return}
+if(n&&!/^(\+?250|0)7[89]\d{7}$/.test(n.replace(/\s/g,''))){$('pme').textContent='The MoMo number must be an MTN number starting with 078 or 079.';return}
+if(c&&!/^\d{6}$/.test(c)){$('pme').textContent='The MoMo Pay code must be exactly 6 digits.';return}
+if(a&&!/^(\+?250|0)7[23]\d{7}$/.test(a.replace(/\s/g,''))){$('pme').textContent='The Airtel Money number must start with 072 or 073.';return}
+D[biz].pm={num:cl(n),code:cl(c),air:cl(a),card:cl(k)};saveBiz(biz);$('pme').textContent='Saved.'}
+async function startPay(){let ph='',ad='';
+if(mode==='deliver'){ad=$('addr').value.trim();if(!ad){$('pe').textContent='Enter your delivery address.';return}}
+{ph=$('ph').value.replace(/\s/g,'');if(!okPhone(ph,pay)){$('pe').textContent=pay==='air'?'Use an Airtel number starting with 072 or 073, like 072 123 4567.':pay==='card'||pay==='cash'?'Enter a valid phone number, like 078 123 4567.':'Use an MTN number starting with 078 or 079, like 078 123 4567.';return}}
+let h=0;for(const ch of ad)h=(h*31+ch.charCodeAt(0))%97;
+const phh=await H(ph.replace(/^(\+?250|0)/,''));
+if(pay==='cash'){let blocked=false;if(db){try{blocked=(await db.doc('flags/'+phh).get()).exists}catch(e){}}else blocked=!!flags[phh];if(blocked){$('pe').textContent='Cash isn’t available for this number. Please pay by mobile money.';return}}
+pend={phone:ph,ph:phh,addr:cl(ad),eta:mode==='deliver'?15+h%26:15};
+if(pay==='cash'){place();return}
+step='confirm';draw()}
+function confirmScr(){const B=D[biz],card=pay==='card';
+return `<p class="mute">This is the message you’d get on ${pend.phone}:</p><div class="card" style="border:2px solid var(--y)"><b>${card?'Card payment':pay==='air'?'Airtel Money':'MTN MoMo'}</b><p>Pay <b>${R(sub()+fee())}</b> to <b>${B.name}</b>?</p><p class="mute">Enter ${card?'the one-time code from your bank':pay==='air'?'your Airtel Money PIN':'your MoMo PIN'} to confirm.</p><input id="pin" type="password" inputmode="numeric" maxlength="${card?6:pay==='air'?4:5}" placeholder="${card?'One-time code':pay==='air'?'4-digit PIN':'5-digit PIN'}" autocomplete="off"><p id="pie" class="mute" role="alert"></p><button class="btn alt" onclick="confirmPay()">Confirm payment</button><div style="height:8px"></div><button class="btn line" onclick="step='pay';draw()">Cancel</button></div><p class="mute">Demo: type any ${card?'4 to 6':pay==='air'?4:5} digits.</p>`}
+function confirmPay(){const ok={air:/^\d{4}$/,card:/^\d{4,6}$/}[pay]||/^\d{5}$/;if(!ok.test($('pin').value)){$('pie').textContent=pay==='air'?'Your Airtel Money PIN is 4 digits.':pay==='card'?'Enter the 4 to 6 digit code.':'Your MoMo PIN is 5 digits.';return}
+step='wait';draw();setTimeout(place,1500)}
+let finAsk=false;
+function finBox(){return finAsk?`<div style="margin-top:12px"><p><b>Did you receive everything?</b></p><p class="mute">Confirm only when you have your order. This can’t be undone.</p><button class="btn" onclick="finish('${last.id}')">Yes, I received it</button><div style="height:8px"></div><button class="btn line" onclick="finAsk=false;draw()">Not yet</button></div>`:`<button class="btn alt" style="margin-top:12px" onclick="finAsk=true;draw()">${last.mode==='deliver'?'I received my order':'I’ve been served'}</button>`}
+function finish(id){const t=Date.now(),o=orders.find(x=>String(x.id)===String(id));if(o){o.fin=true;o.fa=t}
+if(db)db.doc('orders/'+id).update({fin:true,fa:t}).catch(()=>{});else sv('isoko_O',orders);
+if(last&&last.id===id){last.fin=true;last.fa=t;keep(last)}finAsk=false;draw()}
+function doneFin(){const B=D[last.biz]||{name:'the business'};return `<div class="card" style="text-align:center"><span class="tag ok">Completed</span><h2>Order #${last.id} is complete</h2><p>You confirmed you received your order from ${B.name}.</p><p class="mute">Its confirmation code has been used and can’t be used again.</p></div><button class="btn" onclick="setRole('c')">Back to start</button>`}
+function ticket(o){return `<div class="card" style="text-align:center"><b>Your confirmation code</b><p class="mute">Show this at ${D[o.biz].name} to prove this order is yours.</p>${realQr('ISOKO|'+o.code)}<h2 style="letter-spacing:.1em">${o.code}</h2></div>`}
+function realQr(t){try{const q=qrcode(0,'M');q.addData(t);q.make();const n=q.getModuleCount();let c='';for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))c+=`<rect x="${k}" y="${r}" width="1" height="1"/>`;return `<svg class="qr" viewBox="-2 -2 ${n+4} ${n+4}" role="img" aria-label="Order QR code">${c}</svg>`}catch(e){return ''}}
+let stream=null,raf=0;
+function stopScan(){cancelAnimationFrame(raf);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}const v=$('cam');if(v){v.srcObject=null;v.hidden=true}const b=$('cb');if(b){b.textContent='Scan with camera';b.onclick=startScan}}
+async function startScan(){const v=$('cam'),m=$('vr');m.textContent='';
+if(!navigator.mediaDevices||!window.jsQR){m.textContent='Camera scanning isn’t available here. Type the code instead.';return}
+try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})}catch(e){m.textContent='Camera blocked or not available. Allow camera access, or type the code instead.';return}
+v.srcObject=stream;v.hidden=false;await v.play();const b=$('cb');b.textContent='Stop camera';b.onclick=stopScan;
+const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+const tick=()=>{if(!stream)return;if(v.videoWidth){cv.width=v.videoWidth;cv.height=v.videoHeight;cx.drawImage(v,0,0);const r=jsQR(cx.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height);
+if(r&&r.data){$('vc').value=r.data.split('|').pop().trim().toUpperCase();stopScan();verify();return}}raf=requestAnimationFrame(tick)};tick()}
+function verify(){const v=$('vc').value.trim().toUpperCase(),o=orders.find(o=>o.biz===biz&&o.code===v);
+const x=orders.find(o=>o.code===v);$('vr').textContent=o?(o.fin?'Already used: order #'+o.id+' was completed.':'Valid: order #'+o.id+', '+o.l+'.'):x?'This code is for a different business.':'No on-site order with that code.'}
+const cl=s=>String(s==null?'':s).replace(/[<>&"'`]/g,'');
+const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},ld=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+function sha256hex(str){const m=new TextEncoder().encode(str),K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2],H=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19],l=m.length,n=Math.ceil((l+9)/64)*64,b=new Uint8Array(n),dv=new DataView(b.buffer),rotr=(x,k)=>(x>>>k)|(x<<(32-k)),w=new Uint32Array(64);b.set(m);b[l]=0x80;dv.setUint32(n-8,Math.floor(l/0x20000000),false);dv.setUint32(n-4,(l<<3)>>>0,false);
+for(let i=0;i<n;i+=64){for(let t=0;t<16;t++)w[t]=dv.getUint32(i+t*4,false);for(let t=16;t<64;t++){const s0=rotr(w[t-15],7)^rotr(w[t-15],18)^(w[t-15]>>>3),s1=rotr(w[t-2],17)^rotr(w[t-2],19)^(w[t-2]>>>10);w[t]=(w[t-16]+s0+w[t-7]+s1)|0}
+let[a,b2,c,d,e,f,g,h]=H;for(let t=0;t<64;t++){const S1=rotr(e,6)^rotr(e,11)^rotr(e,25),ch=(e&f)^(~e&g),t1=(h+S1+ch+K[t]+w[t])|0,S0=rotr(a,2)^rotr(a,13)^rotr(a,22),mj=(a&b2)^(a&c)^(b2&c),t2=(S0+mj)|0;h=g;g=f;f=e;e=(d+t1)|0;d=c;c=b2;b2=a;a=(t1+t2)|0}
+H[0]=(H[0]+a)|0;H[1]=(H[1]+b2)|0;H[2]=(H[2]+c)|0;H[3]=(H[3]+d)|0;H[4]=(H[4]+e)|0;H[5]=(H[5]+f)|0;H[6]=(H[6]+g)|0;H[7]=(H[7]+h)|0}
+return H.map(x=>(x>>>0).toString(16).padStart(8,'0')).join('')}
+const H=async s=>{try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return sha256hex(s)}};
+const okPhone=(p,t)=>(t==='air'?/^(\+?250|0)7[23]\d{7}$/:t==='card'||t==='cash'?/^(\+?250|0)7[2389]\d{7}$/:/^(\+?250|0)7[89]\d{7}$/).test(p);
+let db=null;
+function saveBiz(k){const b=D[k];if(db)db.doc('biz/'+k).set({name:b.name,type:b.type,email:b.email,pw:b.pw,pm:b.pm,on:b.on,cash:b.cash!==false,limit:b.limit??10000,items:JSON.stringify(b.items),subscriptionStatus:b.subscriptionStatus||'unverified',subscriptionPaymentMode:b.subscriptionPaymentMode||'unverified',subscriptionStartedAt:b.subscriptionStartedAt||null,subscriptionExpiresAt:b.subscriptionExpiresAt||null,registrationFeeRwf:b.registrationFeeRwf||FEE,commissionRate:b.commissionRate||COM,createdAt:b.createdAt||new Date().toISOString()}).catch(()=>{});else sv('isoko_D',D)}
+function saveOrder(o){const {phone,...r}=o;if(db)db.doc('orders/'+o.id).set(r).catch(()=>{});else sv('isoko_O',orders)}
+function keep(o){sv('isoko_mine',[o,...(ld('isoko_mine')||[]).filter(x=>x.id!==o.id)].slice(0,20))}
+function mineList(){const m=(ld('isoko_mine')||[]).filter(o=>D[o.biz]);if(!m.length)return '';
+return '<h2>Your orders</h2>'+m.map(o=>`<div class="card row"><div><b>#${o.id} · ${D[o.biz].name}</b><p class="mute">${R(o.total)} · ${o.mode==='deliver'?'Delivery':'On site'}${(orders.find(x=>String(x.id)===String(o.id))||o).fin?' · Completed':' · Waiting'}</p></div><button class="btn sm" onclick="openTicket('${o.id}')">Open</button></div>`).join('')}
+function openTicket(id){const o=(ld('isoko_mine')||[]).find(o=>String(o.id)===String(id));if(!o||!D[o.biz])return;const l=orders.find(x=>String(x.id)===String(id));last=l?{...o,fin:l.fin,fa:l.fa,done:l.done,ns:l.ns}:o;finAsk=false;clearDrafts();biz=o.biz;step='done';draw()}
+function init(){const sd=ld('isoko_D');if(sd&&typeof sd==='object')Object.assign(D,sd);const si=ld('isoko_I');if(si&&typeof si==='object')Object.assign(IM,si);const so=ld('isoko_O');if(Array.isArray(so))orders=so;const sf=ld('isoko_F');flags=sf&&typeof sf==='object'?sf:{};
+const ss=ld('isoko_session');if(ss&&D[ss]){authed=ss;authedAt=Date.now()}
+(async()=>{try{db=window.claude?await claude.use('db'):null}catch(e){db=null}
+if(!db){if(qrBusiness&&D[qrBusiness]&&!qrApplied&&role==='c'){qrApplied=true;biz=qrBusiness;step='menu';cart={};pay=A(D[biz])[0]||'cash';draw()}return}
+const busy=()=>!!stream||/INPUT|SELECT/.test((document.activeElement||{}).tagName||'');
+db.collection('biz').onSnapshot(s=>{if(s.empty)return;const nd={};
+s.docs.forEach(d=>{if(!/^[a-z0-9]+$/i.test(d.id))return;const x=d.data()||{},p=x.pm||{};let it=[];try{it=JSON.parse(x.items)}catch(e){}
+nd[d.id]={name:cl(x.name),type:cl(x.type),email:cl(x.email),pw:cl(x.pw),subscriptionStatus:cl(x.subscriptionStatus||'unverified'),subscriptionPaymentMode:cl(x.subscriptionPaymentMode||'unverified'),subscriptionStartedAt:x.subscriptionStartedAt||null,subscriptionExpiresAt:x.subscriptionExpiresAt||null,registrationFeeRwf:+x.registrationFeeRwf||FEE,commissionRate:+x.commissionRate||COM,createdAt:x.createdAt||null,on:cl(x.on),cash:x.cash!==false,limit:x.limit==null||x.limit===''||!Number.isFinite(+x.limit)?10000:+x.limit,pm:{num:cl(p.num),code:cl(p.code),air:cl(p.air),card:cl(p.card)},items:(Array.isArray(it)?it:[]).filter(i=>Array.isArray(i)).map(i=>[cl(i[0]),Math.max(0,+i[1]||0),cl(i[2])])}});
+Object.keys(D).forEach(k=>delete D[k]);Object.assign(D,nd);
+if(authed&&!D[authed]&&Date.now()-authedAt>8000){authed=null;sv('isoko_session',null)}
+if(qrBusiness&&D[qrBusiness]&&!qrApplied&&role==='c'){qrApplied=true;biz=qrBusiness;step='menu';cart={};pay=A(D[biz])[0]||'cash'}
+if(!D[biz])biz=Object.keys(D)[0];if(!busy())draw()},()=>{});
+db.collection('img').onSnapshot(s=>{s.docs.forEach(d=>{const v=(d.data()||{}).d;if(typeof v==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(v)&&/^[a-z0-9_]+$/i.test(d.id))IM[d.id]=v});if(!busy())draw()},()=>{});
+db.collection('orders').onSnapshot(s=>{orders=s.docs.map(d=>{const x=d.data()||{};const raw=String(x.id==null?'':x.id);return {id:/^[a-z0-9_]{1,80}$/i.test(raw)?raw:String(d.id),biz:cl(x.biz),l:cl(x.l),total:+x.total||0,commissionRate:+x.commissionRate||COM,commissionAmount:+x.commissionAmount||0,netBusinessAmount:+x.netBusinessAmount||0,mode:x.mode==='site'?'site':'deliver',pay:cl(x.pay),done:!!x.done,code:cl(x.code),addr:cl(x.addr),eta:+x.eta||0,t:+x.t||0,ph:cl(x.ph),ns:!!x.ns,fin:!!x.fin,fa:+x.fa||0}}).sort((a,b)=>(b.t||0)-(a.t||0)||String(b.id).localeCompare(String(a.id)));
+if(role==='b'&&!busy())draw()},()=>{})})()}
+init();
+const LX=`Customer|Client|Kunde|Cliente|Umukiriya
+Business|Commerce|Geschäft|Negocio|Ubucuruzi
+Language|Langue|Sprache|Idioma|Ururimi
+← Back|← Retour|← Zurück|← Atrás|← Subira inyuma
+Back|Retour|Zurück|Atrás|Subira inyuma
+Cancel|Annuler|Abbrechen|Cancelar|Reka
+Log in|Se connecter|Anmelden|Iniciar sesión|Injira
+Log out|Se déconnecter|Abmelden|Cerrar sesión|Sohoka
+Register business|Inscrire l’entreprise|Geschäft registrieren|Registrar negocio|Andikisha ubucuruzi
+Business log in|Connexion entreprise|Geschäftsanmeldung|Acceso del negocio|Kwinjira k’ubucuruzi
+Register your business|Inscrivez votre entreprise|Registriere dein Geschäft|Registra tu negocio|Andikisha ubucuruzi bwawe
+Business name|Nom de l’entreprise|Name des Geschäfts|Nombre del negocio|Izina ry’ubucuruzi
+Email|E-mail|E-Mail|Correo electrónico|Imeyili
+Email for logging in|E-mail de connexion|E-Mail zum Anmelden|Correo para iniciar sesión|Imeyili yo kwinjiriraho
+Password|Mot de passe|Passwort|Contraseña|Ijambobanga
+Password (4+ characters)|Mot de passe (4+ caractères)|Passwort (mind. 4 Zeichen)|Contraseña (4+ caracteres)|Ijambobanga (nibura inyuguti 4)
+Restaurant|Restaurant|Restaurant|Restaurante|Resitora
+Supermarket|Supermarché|Supermarkt|Supermercado|Supermarket
+How will customers pay you?|Comment les clients vous paieront-ils ?|Wie bezahlen dich die Kunden?|¿Cómo te pagarán los clientes?|Abakiriya bazakwishyura bate?
+Add at least one.|Ajoutez-en au moins un.|Füge mindestens eins hinzu.|Añade al menos uno.|Ongeraho nibura kimwe.
+MoMo number (optional)|Numéro MoMo (facultatif)|MoMo-Nummer (optional)|Número MoMo (opcional)|Numero ya MoMo (si ngombwa)
+MoMo Pay code (optional)|Code MoMo Pay (facultatif)|MoMo-Pay-Code (optional)|Código MoMo Pay (opcional)|Kode ya MoMo Pay (si ngombwa)
+Airtel Money number, 072 or 073 (optional)|Numéro Airtel Money, 072 ou 073 (facultatif)|Airtel-Money-Nummer, 072 oder 073 (optional)|Número Airtel Money, 072 o 073 (opcional)|Numero ya Airtel Money, 072 cyangwa 073 (si ngombwa)
+Card number (optional)|Numéro de carte (facultatif)|Kartennummer (optional)|Número de tarjeta (opcional)|Numero ya karita (si ngombwa)
+Continue to payment|Continuer vers le paiement|Weiter zur Zahlung|Continuar al pago|Komeza wishyure
+Customers scan the code displayed at the business. Try one:|Les clients scannent le code affiché dans l’établissement. Essayez :|Kunden scannen den Code im Geschäft. Probiere einen:|Los clientes escanean el código del negocio. Prueba uno:|Abakiriya basikana kode iri ku bucuruzi. Gerageza imwe:
+Scan this business’s QR code|Scanner le code QR de cet établissement|QR-Code dieses Geschäfts scannen|Escanear el código QR de este negocio|Sikana kode QR y’ubu bucuruzi
+Your orders|Vos commandes|Deine Bestellungen|Tus pedidos|Komande zawe
+Open|Ouvrir|Öffnen|Abrir|Fungura
+Waiting|En attente|Wartet|En espera|Birategereje
+Completed|Terminée|Abgeschlossen|Completado|Byarangiye
+{1}. Add what you want, then check out.|{1}. Ajoutez ce que vous voulez, puis passez à la caisse.|{1}. Füge hinzu, was du möchtest, und bezahle dann.|{1}. Añade lo que quieras y luego paga.|{1}. Ongeraho ibyo ushaka, hanyuma wishyure.
+Remove one|Retirer un|Eins entfernen|Quitar uno|Kuramo kimwe
+Add one|Ajouter un|Eins hinzufügen|Añadir uno|Ongeraho kimwe
+Check out|Commander|Bezahlen|Pagar|Ishyura
+Add an item to continue|Ajoutez un article pour continuer|Füge einen Artikel hinzu|Añade un artículo para continuar|Ongeraho ikintu kugira ngo ukomeze
+How do you want it?|Comment le souhaitez-vous ?|Wie möchtest du es?|¿Cómo lo quieres?|Ubishaka ute?
+Delivery|Livraison|Lieferung|Entrega a domicilio|Kubigezwaho
+no fee|gratuit|kostenlos|sin costo|nta mafaranga
+Dine in|Sur place|Vor Ort essen|Comer en el local|Kuhafatira
+Pick up in store|Retrait en magasin|Abholung im Geschäft|Recoger en tienda|Kubifatira mu iduka
+On site|Sur place|Vor Ort|En el local|Aho ucururiza
+Delivery address, e.g. KG 11 Ave, Kimironko|Adresse de livraison, ex. KG 11 Ave, Kimironko|Lieferadresse, z. B. KG 11 Ave, Kimironko|Dirección de entrega, p. ej. KG 11 Ave, Kimironko|Aho bagezwa, urugero KG 11 Ave, Kimironko
+Pay with|Payer avec|Bezahlen mit|Pagar con|Ishyura ukoresheje
+MTN MoMo number|Numéro MTN MoMo|MTN-MoMo-Nummer|Número MTN MoMo|Numero ya MTN MoMo
+MoMo Pay code|Code MoMo Pay|MoMo-Pay-Code|Código MoMo Pay|Kode ya MoMo Pay
+Card or international wallet|Carte ou portefeuille international|Karte oder internationales Wallet|Tarjeta o billetera internacional|Karita cyangwa ikotomoneye mpuzamahanga
+Cash on delivery|Paiement à la livraison|Barzahlung bei Lieferung|Pago contra entrega|Kwishyura amafaranga igihe bikugezeho
+Pay at the venue|Payer sur place|Vor Ort bezahlen|Pagar en el local|Kwishyura aho ukorerwa
+This business takes mobile money only.|Cet établissement accepte uniquement le mobile money.|Dieses Geschäft nimmt nur Mobile Money an.|Este negocio solo acepta dinero móvil.|Ubu bucuruzi bwakira Mobile Money gusa.
+Cash on delivery is only for orders up to {1}.|Le paiement à la livraison est limité aux commandes jusqu’à {1}.|Barzahlung bei Lieferung nur bis {1}.|El pago contra entrega es solo para pedidos de hasta {1}.|Kwishyura amafaranga igihe bikugezeho ni ku komande zigera kuri {1} gusa.
+For this order, please pay by mobile money.|Pour cette commande, veuillez payer par mobile money.|Für diese Bestellung bitte per Mobile Money zahlen.|Para este pedido, paga con dinero móvil.|Kuri iyi komande, ishyura ukoresheje Mobile Money.
+Your Airtel number, e.g. 072 123 4567|Votre numéro Airtel, ex. 072 123 4567|Deine Airtel-Nummer, z. B. 072 123 4567|Tu número Airtel, p. ej. 072 123 4567|Numero yawe ya Airtel, urugero 072 123 4567
+Your phone number, e.g. 078 123 4567|Votre numéro de téléphone, ex. 078 123 4567|Deine Telefonnummer, z. B. 078 123 4567|Tu número de teléfono, p. ej. 078 123 4567|Numero yawe ya telefoni, urugero 078 123 4567
+Enter only your own number.|Saisissez uniquement votre propre numéro.|Gib nur deine eigene Nummer ein.|Introduce solo tu propio número.|Andika numero yawe gusa.
+{1}’s account is filled in automatically.|Le compte de {1} est rempli automatiquement.|Das Konto von {1} wird automatisch ausgefüllt.|La cuenta de {1} se rellena automáticamente.|Konti ya {1} yuzuzwa yonyine.
+We use your number to reach you about this order.|Nous utilisons votre numéro pour vous contacter au sujet de cette commande.|Wir nutzen deine Nummer, um dich zu dieser Bestellung zu erreichen.|Usamos tu número para contactarte sobre este pedido.|Dukoresha numero yawe kugira ngo tukubwire kuri iyi komande.
+We’ll send a message to that number to confirm.|Nous enverrons un message à ce numéro pour confirmer.|Wir senden eine Nachricht an diese Nummer zur Bestätigung.|Enviaremos un mensaje a ese número para confirmar.|Tuzohereza ubutumwa kuri iyo numero kugira ngo wemeze.
+Pay {1} RWF|Payer {1} RWF|{1} RWF zahlen|Pagar {1} RWF|Ishyura {1} RWF
+Demo only: no real payment is made.|Démo uniquement : aucun vrai paiement n’est effectué.|Nur Demo: Es wird keine echte Zahlung ausgeführt.|Solo demo: no se realiza ningún pago real.|Ni igerageza gusa: nta kwishyura nyako kubaho.
+Enter your delivery address.|Saisissez votre adresse de livraison.|Gib deine Lieferadresse ein.|Introduce tu dirección de entrega.|Andika aho bagezwa.
+Use an Airtel number starting with 072 or 073, like 072 123 4567.|Utilisez un numéro Airtel commençant par 072 ou 073, ex. 072 123 4567.|Verwende eine Airtel-Nummer, die mit 072 oder 073 beginnt, z. B. 072 123 4567.|Usa un número Airtel que empiece por 072 o 073, p. ej. 072 123 4567.|Koresha numero ya Airtel itangirana na 072 cyangwa 073, urugero 072 123 4567.
+Use an MTN number starting with 078 or 079, like 078 123 4567.|Utilisez un numéro MTN commençant par 078 ou 079, ex. 078 123 4567.|Verwende eine MTN-Nummer, die mit 078 oder 079 beginnt, z. B. 078 123 4567.|Usa un número MTN que empiece por 078 o 079, p. ej. 078 123 4567.|Koresha numero ya MTN itangirana na 078 cyangwa 079, urugero 078 123 4567.
+Enter a valid phone number, like 078 123 4567.|Saisissez un numéro valide, ex. 078 123 4567.|Gib eine gültige Telefonnummer ein, z. B. 078 123 4567.|Introduce un número válido, p. ej. 078 123 4567.|Andika numero ya telefoni nyayo, urugero 078 123 4567.
+Cash isn’t available for this number. Please pay by mobile money.|Les espèces ne sont pas disponibles pour ce numéro. Veuillez payer par mobile money.|Barzahlung ist für diese Nummer nicht verfügbar. Bitte per Mobile Money zahlen.|El efectivo no está disponible para este número. Paga con dinero móvil.|Amafaranga y’intoki ntiyemewe kuri iyi numero. Ishyura ukoresheje Mobile Money.
+Approving your payment…|Validation du paiement…|Zahlung wird bestätigt…|Aprobando tu pago…|Turimo kwemeza kwishyura kwawe…
+Please wait a moment.|Veuillez patienter un instant.|Bitte einen Moment warten.|Espera un momento.|Tegereza gato.
+This is the message you’d get on {1}:|Voici le message que vous recevriez sur {1} :|Diese Nachricht würdest du auf {1} erhalten:|Este es el mensaje que recibirías en {1}:|Ubu ni bwo butumwa wabona kuri {1}:
+Card payment|Paiement par carte|Kartenzahlung|Pago con tarjeta|Kwishyura ukoresheje karita
+Pay|Payer|Zahle|Pagar|Ishyura
+to|à|an|a|kuri
+Enter your MoMo PIN to confirm.|Saisissez votre code PIN MoMo pour confirmer.|Gib zur Bestätigung deine MoMo-PIN ein.|Introduce tu PIN de MoMo para confirmar.|Andika PIN yawe ya MoMo kugira ngo wemeze.
+Enter your Airtel Money PIN to confirm.|Saisissez votre code PIN Airtel Money pour confirmer.|Gib zur Bestätigung deine Airtel-Money-PIN ein.|Introduce tu PIN de Airtel Money para confirmar.|Andika PIN yawe ya Airtel Money kugira ngo wemeze.
+Enter the one-time code from your bank to confirm.|Saisissez le code unique de votre banque pour confirmer.|Gib zur Bestätigung den Einmalcode deiner Bank ein.|Introduce el código único de tu banco para confirmar.|Andika kode imwe rukumbi ya banki yawe kugira ngo wemeze.
+One-time code|Code à usage unique|Einmalcode|Código de un solo uso|Kode imwe rukumbi
+4-digit PIN|PIN à 4 chiffres|4-stellige PIN|PIN de 4 dígitos|PIN y’imibare 4
+5-digit PIN|PIN à 5 chiffres|5-stellige PIN|PIN de 5 dígitos|PIN y’imibare 5
+5-digit MoMo PIN|PIN MoMo à 5 chiffres|5-stellige MoMo-PIN|PIN MoMo de 5 dígitos|PIN ya MoMo y’imibare 5
+Confirm payment|Confirmer le paiement|Zahlung bestätigen|Confirmar pago|Emeza kwishyura
+Demo: type any {1} digits.|Démo : saisissez {1} chiffres quelconques.|Demo: Gib beliebige {1} Ziffern ein.|Demo: escribe {1} dígitos cualesquiera.|Igerageza: andika imibare {1} iyo ari yo yose.
+Your Airtel Money PIN is 4 digits.|Votre PIN Airtel Money comporte 4 chiffres.|Deine Airtel-Money-PIN hat 4 Ziffern.|Tu PIN de Airtel Money tiene 4 dígitos.|PIN yawe ya Airtel Money igira imibare 4.
+Your MoMo PIN is 5 digits.|Votre PIN MoMo comporte 5 chiffres.|Deine MoMo-PIN hat 5 Ziffern.|Tu PIN de MoMo tiene 5 dígitos.|PIN yawe ya MoMo igira imibare 5.
+Enter the 4 to 6 digit code.|Saisissez le code de 4 à 6 chiffres.|Gib den 4- bis 6-stelligen Code ein.|Introduce el código de 4 a 6 dígitos.|Andika kode y’imibare 4 kugeza kuri 6.
+Order sent|Commande envoyée|Bestellung gesendet|Pedido enviado|Komande yoherejwe
+Payment approved|Paiement approuvé|Zahlung genehmigt|Pago aprobado|Kwishyura byemejwe
+Your order is on its way|Votre commande est en route|Deine Bestellung ist unterwegs|Tu pedido está en camino|Komande yawe iri mu nzira
+Your order is being prepared|Votre commande est en préparation|Deine Bestellung wird zubereitet|Tu pedido se está preparando|Komande yawe iritegurwa
+Order #{1} from {2}.|Commande n°{1} de {2}.|Bestellung #{1} von {2}.|Pedido n.º {1} de {2}.|Komande #{1} ya {2}.
+Order #{1} is complete|La commande n°{1} est terminée|Bestellung #{1} ist abgeschlossen|El pedido n.º {1} está completo|Komande #{1} yuzuye
+About {1} minutes|Environ {1} minutes|Etwa {1} Minuten|Unos {1} minutos|Hafi y’iminota {1}
+to reach you at {1}.|pour vous atteindre à {1}.|bis zu dir an {1}.|en llegar a {1}.|kugira ngo bikugereho kuri {1}.
+until it’s ready.|avant qu’elle soit prête.|bis sie fertig ist.|hasta que esté lista.|kugeza igihe iteguriye.
+Pay in cash when it arrives.|Payez en espèces à la livraison.|Zahle bar bei Ankunft.|Paga en efectivo al recibirlo.|Ishyura amafaranga ubonye komande.
+Pay at the venue.|Payez sur place.|Zahle vor Ort.|Paga en el local.|Ishyura aho ukorerwa.
+We also sent this to {1}.|Nous l’avons aussi envoyé à {1}.|Das haben wir auch an {1} gesendet.|También lo enviamos a {1}.|Twabyohereje kandi kuri {1}.
+The time is estimated from your address.|L’heure est estimée à partir de votre adresse.|Die Zeit wird anhand deiner Adresse geschätzt.|El tiempo se estima según tu dirección.|Igihe cyagereranyijwe hashingiwe ku aho uri.
+Your confirmation code|Votre code de confirmation|Dein Bestätigungscode|Tu código de confirmación|Kode yawe yo kwemeza
+Show this at {1} to prove this order is yours.|Montrez ceci à {1} pour prouver que cette commande est la vôtre.|Zeige das bei {1}, um zu belegen, dass die Bestellung dir gehört.|Muestra esto en {1} para demostrar que el pedido es tuyo.|Erekana ibi kuri {1} kugira ngo wemeze ko iyi komande ari iyawe.
+Did you receive everything?|Avez-vous tout reçu ?|Hast du alles erhalten?|¿Recibiste todo?|Wabonye byose?
+Confirm only when you have your order.|Ne confirmez que lorsque vous avez votre commande.|Bestätige nur, wenn du deine Bestellung hast.|Confirma solo cuando tengas tu pedido.|Emeza ari uko ubonye komande yawe gusa.
+This can’t be undone.|Cette action est irréversible.|Das kann nicht rückgängig gemacht werden.|Esto no se puede deshacer.|Ibi ntibishobora gusubizwa inyuma.
+Yes, I received it|Oui, je l’ai reçue|Ja, ich habe sie erhalten|Sí, lo recibí|Yego, nayibonye
+Not yet|Pas encore|Noch nicht|Todavía no|Oya, bitaraza
+I received my order|J’ai reçu ma commande|Ich habe meine Bestellung erhalten|Recibí mi pedido|Nabonye komande yanjye
+I’ve been served|J’ai été servi|Ich wurde bedient|Me han atendido|Nahawe serivisi
+See it on the business side|Voir côté entreprise|Auf der Geschäftsseite ansehen|Verlo en el lado del negocio|Reba ku ruhande rw’ubucuruzi
+Start over|Recommencer|Neu starten|Empezar de nuevo|Tangira bundi bushya
+You confirmed you received your order from {1}.|Vous avez confirmé avoir reçu votre commande de {1}.|Du hast bestätigt, dass du deine Bestellung von {1} erhalten hast.|Confirmaste que recibiste tu pedido de {1}.|Wemeje ko wabonye komande yawe yo kuri {1}.
+Its confirmation code has been used and can’t be used again.|Son code de confirmation a été utilisé et ne peut plus l’être.|Sein Bestätigungscode wurde verwendet und kann nicht erneut genutzt werden.|Su código de confirmación ya se usó y no puede usarse otra vez.|Kode yo kwemeza yarakoreshejwe ntishobora kongera gukoreshwa.
+Back to start|Retour au début|Zurück zum Anfang|Volver al inicio|Subira ku ntangiriro
+Step 2 of 2|Étape 2 sur 2|Schritt 2 von 2|Paso 2 de 2|Intambwe ya 2 kuri 2
+Partnership fee|Frais de partenariat|Partnerschaftsgebühr|Cuota de asociación|Amafaranga y’ubufatanye
+To open|Pour ouvrir|Um|Para abrir|Kugira ngo ufungure
+on Isoko, pay a one-time fee of|sur Isoko, payez des frais uniques de|auf Isoko zu eröffnen, zahle eine einmalige Gebühr von|en Isoko, paga una cuota única de|kuri Isoko, ishyura amafaranga rimwe angana na
+After that, Isoko keeps {1}% of each customer payment as commission.|Ensuite, Isoko garde {1} % de chaque paiement client comme commission.|Danach behält Isoko {1} % jeder Kundenzahlung als Provision.|Después, Isoko se queda con el {1} % de cada pago de cliente como comisión.|Nyuma, Isoko igumana {1}% by’ikwishyurwa ryose ry’umukiriya nka komisiyo.
+Your account is created once the fee is paid.|Votre compte est créé une fois les frais payés.|Dein Konto wird erstellt, sobald die Gebühr bezahlt ist.|Tu cuenta se crea cuando se paga la cuota.|Konti yawe ikorwa umaze kwishyura aya mafaranga.
+Your MoMo number, e.g. 078 123 4567|Votre numéro MoMo, ex. 078 123 4567|Deine MoMo-Nummer, z. B. 078 123 4567|Tu número MoMo, p. ej. 078 123 4567|Numero yawe ya MoMo, urugero 078 123 4567
+Next step: a one-time partnership fee of {1}.|Étape suivante : des frais de partenariat uniques de {1}.|Nächster Schritt: einmalige Partnerschaftsgebühr von {1}.|Siguiente paso: una cuota única de asociación de {1}.|Intambwe ikurikira: amafaranga y’ubufatanye yishyurwa rimwe angana na {1}.
+Isoko then keeps {1}% of each customer payment.|Isoko garde ensuite {1} % de chaque paiement client.|Isoko behält danach {1} % jeder Kundenzahlung.|Isoko se queda después con el {1} % de cada pago.|Isoko hanyuma igumana {1}% by’ikwishyurwa ryose.
+Email or password is wrong. Check them and try again.|E-mail ou mot de passe incorrect. Vérifiez et réessayez.|E-Mail oder Passwort ist falsch. Prüfe sie und versuche es erneut.|Correo o contraseña incorrectos. Revísalos e inténtalo de nuevo.|Imeyili cyangwa ijambobanga si byo. Ongera ugerageze.
+Enter your business name, an email and a password of at least 4 characters.|Saisissez le nom de l’entreprise, un e-mail et un mot de passe d’au moins 4 caractères.|Gib den Geschäftsnamen, eine E-Mail und ein Passwort mit mindestens 4 Zeichen ein.|Introduce el nombre del negocio, un correo y una contraseña de al menos 4 caracteres.|Andika izina ry’ubucuruzi, imeyili n’ijambobanga rya nibura inyuguti 4.
+Add at least one way to get paid: MoMo number, MoMo Pay code, Airtel Money number or card.|Ajoutez au moins un moyen d’être payé : numéro MoMo, code MoMo Pay, numéro Airtel Money ou carte.|Füge mindestens eine Zahlungsart hinzu: MoMo-Nummer, MoMo-Pay-Code, Airtel-Money-Nummer oder Karte.|Añade al menos una forma de cobro: número MoMo, código MoMo Pay, número Airtel Money o tarjeta.|Ongeraho nibura uburyo bumwe bwo kwishyurwa: numero ya MoMo, kode ya MoMo Pay, numero ya Airtel Money cyangwa karita.
+The MoMo number must be an MTN number starting with 078 or 079.|Le numéro MoMo doit être un numéro MTN commençant par 078 ou 079.|Die MoMo-Nummer muss eine MTN-Nummer sein, die mit 078 oder 079 beginnt.|El número MoMo debe ser un número MTN que empiece por 078 o 079.|Numero ya MoMo igomba kuba iya MTN itangirana na 078 cyangwa 079.
+The MoMo Pay code must be exactly 6 digits.|Le code MoMo Pay doit comporter exactement 6 chiffres.|Der MoMo-Pay-Code muss genau 6 Ziffern haben.|El código MoMo Pay debe tener exactamente 6 dígitos.|Kode ya MoMo Pay igomba kuba imibare 6 gusa.
+The Airtel Money number must start with 072 or 073.|Le numéro Airtel Money doit commencer par 072 ou 073.|Die Airtel-Money-Nummer muss mit 072 oder 073 beginnen.|El número Airtel Money debe empezar por 072 o 073.|Numero ya Airtel Money igomba gutangira na 072 cyangwa 073.
+That email is already registered. Log in instead.|Cet e-mail est déjà inscrit. Connectez-vous plutôt.|Diese E-Mail ist bereits registriert. Melde dich stattdessen an.|Ese correo ya está registrado. Inicia sesión.|Iyi imeyili yarangije kwandikwa. Injira aho kwiyandikisha.
+Orders|Commandes|Bestellungen|Pedidos|Komande
+History & revenue|Historique et revenus|Verlauf & Umsatz|Historial e ingresos|Amateka n’amafaranga yinjiye
+Waiting to be served ({1})|En attente de service ({1})|Wartet auf Bedienung ({1})|Esperando ser atendidos ({1})|Bitegereje guhabwa serivisi ({1})
+Completed ({1})|Terminées ({1})|Abgeschlossen ({1})|Completados ({1})|Byarangiye ({1})
+Order #{1}|Commande n°{1}|Bestellung #{1}|Pedido n.º {1}|Komande #{1}
+New|Nouvelle|Neu|Nuevo|Gishya
+Ready|Prête|Bereit|Listo|Biteguye
+No-show|Absence|Nicht erschienen|No presentado|Ntiyaje
+Code {1}|Code {1}|Code {1}|Código {1}|Kode {1}
+Isoko commission ({1}%): {2}|Commission Isoko ({1} %) : {2}|Isoko-Provision ({1} %): {2}|Comisión de Isoko ({1} %): {2}|Komisiyo ya Isoko ({1}%): {2}
+You receive {1}|Vous recevez {1}|Du erhältst {1}|Recibes {1}|Wakira {1}
+Mark as ready|Marquer comme prête|Als bereit markieren|Marcar como listo|Shyiraho ko biteguye
+Mark as new|Marquer comme nouvelle|Als neu markieren|Marcar como nuevo|Subiza nk’igishya
+Mark no-show|Marquer absent|Als nicht erschienen markieren|Marcar como no presentado|Shyiraho ko atazanye
+Nothing completed yet.|Rien de terminé pour le moment.|Noch nichts abgeschlossen.|Nada completado todavía.|Nta cyarangira kugeza ubu.
+No orders waiting. Place one on the Customer tab and it will appear here.|Aucune commande en attente. Passez-en une dans l’onglet Client et elle apparaîtra ici.|Keine wartenden Bestellungen. Gib im Tab „Kunde“ eine auf, dann erscheint sie hier.|No hay pedidos en espera. Haz uno en la pestaña Cliente y aparecerá aquí.|Nta komande zitegereje. Shyiraho imwe ku ruhande rw’Umukiriya, izagaragara hano.
+Cash rules|Règles pour les espèces|Barzahlungsregeln|Reglas de efectivo|Amategeko y’amafaranga y’intoki
+Accept cash|Accepter les espèces|Barzahlung akzeptieren|Aceptar efectivo|Emera amafaranga y’intoki
+Max cash delivery order (RWF)|Commande max. en espèces pour livraison (RWF)|Max. Barbestellung bei Lieferung (RWF)|Pedido máx. en efectivo con entrega (RWF)|Komande ntarengwa yishyurwa mu ntoki (RWF)
+Save cash rules|Enregistrer les règles|Regeln speichern|Guardar reglas|Bika amategeko
+Saved.|Enregistré.|Gespeichert.|Guardado.|Byabitswe.
+Enter the maximum cash amount in RWF.|Saisissez le montant maximal en espèces en RWF.|Gib den maximalen Barbetrag in RWF ein.|Introduce el importe máximo en efectivo en RWF.|Andika amafaranga ntarengwa y’intoki muri RWF.
+Verify a customer|Vérifier un client|Kunden prüfen|Verificar a un cliente|Genzura umukiriya
+For on-site orders, ask the customer to show their code.|Pour les commandes sur place, demandez au client de montrer son code.|Bei Vor-Ort-Bestellungen: Bitte den Kunden, seinen Code zu zeigen.|En pedidos en el local, pide al cliente que muestre su código.|Ku komande zo ku kibanza, saba umukiriya kwerekana kode ye.
+Scan with camera|Scanner avec la caméra|Mit Kamera scannen|Escanear con la cámara|Sikana ukoresheje kamera
+Stop camera|Arrêter la caméra|Kamera stoppen|Detener cámara|Hagarika kamera
+Code, e.g. ISO-1234|Code, ex. ISO-1234|Code, z. B. ISO-1234|Código, p. ej. ISO-1234|Kode, urugero ISO-1234
+Check code|Vérifier le code|Code prüfen|Comprobar código|Genzura kode
+Valid: order #{1}, {2}.|Valide : commande n°{1}, {2}.|Gültig: Bestellung #{1}, {2}.|Válido: pedido n.º {1}, {2}.|Iremewe: komande #{1}, {2}.
+Already used: order #{1} was completed.|Déjà utilisé : la commande n°{1} est terminée.|Bereits verwendet: Bestellung #{1} wurde abgeschlossen.|Ya usado: el pedido n.º {1} se completó.|Yamaze gukoreshwa: komande #{1} yarangiye.
+This code is for a different business.|Ce code est pour un autre établissement.|Dieser Code gehört zu einem anderen Geschäft.|Este código es de otro negocio.|Iyi kode ni iy’ubundi bucuruzi.
+No on-site order with that code.|Aucune commande sur place avec ce code.|Keine Vor-Ort-Bestellung mit diesem Code.|Ningún pedido local con ese código.|Nta komande ifite iyo kode.
+Camera scanning isn’t available here. Type the code instead.|La numérisation par caméra n’est pas disponible ici. Saisissez le code.|Kamera-Scan ist hier nicht verfügbar. Gib den Code stattdessen ein.|El escaneo con cámara no está disponible aquí. Escribe el código.|Gusikana na kamera ntibishoboka hano. Andika kode aho.
+Camera blocked or not available. Allow camera access, or type the code instead.|Caméra bloquée ou indisponible. Autorisez l’accès ou saisissez le code.|Kamera blockiert oder nicht verfügbar. Erlaube den Zugriff oder gib den Code ein.|Cámara bloqueada o no disponible. Permite el acceso o escribe el código.|Kamera yafunzwe cyangwa ntiboneka. Emera kuyikoresha cyangwa wandike kode.
+Your items|Vos articles|Deine Artikel|Tus artículos|Ibicuruzwa byawe
+Add an item|Ajouter un article|Artikel hinzufügen|Añadir un artículo|Ongeraho ikintu
+Item name|Nom de l’article|Artikelname|Nombre del artículo|Izina ry’ikintu
+Price in RWF|Prix en RWF|Preis in RWF|Precio en RWF|Igiciro muri RWF
+Add item|Ajouter|Hinzufügen|Añadir|Ongeraho
+Enter an item name and a price above 0.|Saisissez un nom d’article et un prix supérieur à 0.|Gib einen Artikelnamen und einen Preis über 0 ein.|Introduce un nombre y un precio mayor que 0.|Andika izina n’igiciro kirenze 0.
+Your QR code|Votre code QR|Dein QR-Code|Tu código QR|Kode QR yawe
+Print this and display it. Customers scan it to open {1}.|Imprimez-le et affichez-le. Les clients le scannent pour ouvrir {1}.|Drucke ihn aus und zeige ihn. Kunden scannen ihn, um {1} zu öffnen.|Imprímelo y exhíbelo. Los clientes lo escanean para abrir {1}.|Wandike hanyuma ubishyire ahagaragara. Abakiriya bazasikana kugira ngo bafungure {1}.
+Get paid|Être payé|Bezahlt werden|Cobrar|Kwishyurwa
+MoMo number|Numéro MoMo|MoMo-Nummer|Número MoMo|Numero ya MoMo
+Airtel Money number (072 or 073)|Numéro Airtel Money (072 ou 073)|Airtel-Money-Nummer (072 oder 073)|Número Airtel Money (072 o 073)|Numero ya Airtel Money (072 cyangwa 073)
+Card|Carte|Karte|Tarjeta|Karita
+Card ending {1}|Carte se terminant par {1}|Karte mit Endziffern {1}|Tarjeta terminada en {1}|Karita irangirana na {1}
+Save payment methods|Enregistrer les moyens de paiement|Zahlungsarten speichern|Guardar métodos de pago|Bika uburyo bwo kwishyura
+Keep at least one payment method.|Gardez au moins un moyen de paiement.|Behalte mindestens eine Zahlungsart.|Conserva al menos un método de pago.|Komeza ufite nibura uburyo bumwe bwo kwishyura.
+Revenue|Revenus|Umsatz|Ingresos|Amafaranga yinjiye
+Total sales|Ventes totales|Gesamtumsatz|Ventas totales|Igurisha ryose
+{1} orders|{1} commandes|{1} Bestellungen|{1} pedidos|Komande {1}
+You earned|Vous avez gagné|Du hast verdient|Has ganado|Wunguka
+after {1}% commission|après {1} % de commission|nach {1} % Provision|tras {1} % de comisión|nyuma ya komisiyo ya {1}%
+Mobile money in|Entrées mobile money|Mobile-Money-Eingang|Entradas por dinero móvil|Yinjiye kuri Mobile Money
+paid through Isoko|payé via Isoko|über Isoko bezahlt|pagado a través de Isoko|yishyuwe binyuze kuri Isoko
+Cash in|Entrées en espèces|Bar eingenommen|Efectivo recibido|Amafaranga y’intoki yinjiye
+paid directly to you|payé directement à vous|direkt an dich bezahlt|pagado directamente a ti|yishyuwe ako kanya
+Isoko commission: {1}.|Commission Isoko : {1}.|Isoko-Provision: {1}.|Comisión de Isoko: {1}.|Komisiyo ya Isoko: {1}.
+Owed on cash orders:|Dû sur les commandes en espèces :|Geschuldet bei Barbestellungen:|Adeudado en pedidos en efectivo:|Isigaye ku makomande y’amafaranga y’intoki:
+, deducted from your next mobile money payout.|, déduit de votre prochain versement mobile money.|, wird von deiner nächsten Mobile-Money-Auszahlung abgezogen.|, se descontará de tu próximo pago por dinero móvil.|, izakurwa ku yindi mubare uzabona kuri Mobile Money.
+Sales by day|Ventes par jour|Umsatz pro Tag|Ventas por día|Igurisha ku munsi
+No sales yet.|Aucune vente pour le moment.|Noch keine Verkäufe.|Aún no hay ventas.|Nta gurisha riraba.
+All transactions|Toutes les transactions|Alle Transaktionen|Todas las transacciones|Ibikorwa byose
+No transactions yet.|Aucune transaction pour le moment.|Noch keine Transaktionen.|Aún no hay transacciones.|Nta bikorwa biraba.
+Earlier|Plus tôt|Früher|Antes|Mbere
+Cash|Espèces|Bar|Efectivo|Amafaranga y’intoki
+Mobile money|Mobile money|Mobile Money|Dinero móvil|Mobile Money
+Change photo|Changer la photo|Foto ändern|Cambiar foto|Hindura ifoto
+Add photo|Ajouter une photo|Foto hinzufügen|Añadir foto|Ongeraho ifoto
+Product photo (optional)|Photo du produit (facultatif)|Produktfoto (optional)|Foto del producto (opcional)|Ifoto y’igicuruzwa (si ngombwa)
+Could not read that photo. Try another.|Impossible de lire cette photo. Essayez-en une autre.|Das Foto konnte nicht gelesen werden. Versuche ein anderes.|No se pudo leer esa foto. Prueba con otra.|Ntibishoboye gusoma iyo foto. Gerageza indi.
+Product photo (required)|Photo du produit (obligatoire)|Produktfoto (erforderlich)|Foto del producto (obligatoria)|Ifoto y’igicuruzwa (ni itegeko)
+Please add a real photo of the product.|Veuillez ajouter une vraie photo du produit.|Bitte füge ein echtes Foto des Produkts hinzu.|Añade una foto real del producto.|Ongeraho ifoto nyayo y’igicuruzwa.
+No photo yet|Pas encore de photo|Noch kein Foto|Aún sin foto|Nta foto ihari
+Toggle theme|Changer de thème|Design wechseln|Cambiar tema|Hindura isura
+Connection lost — changes are not being saved. Retrying…|Connexion perdue — les modifications ne sont pas enregistrées. Nouvelle tentative…|Verbindung verloren — Änderungen werden nicht gespeichert. Erneuter Versuch…|Conexión perdida — los cambios no se están guardando. Reintentando…|Itumanaho ryahagaze — impinduka ntizibikwa. Turongera kugerageza…`;
+const LI={fr:1,de:2,es:3,rw:4},EX={},TP=[];
+const esc=s=>s.replace(/[.*+?^$(){}|[\]\\]/g,m=>'\\'+m);
+LX.split('\n').forEach(r=>{const p=r.split('|');if(p.length<5)return;const en=p[0];
+if(/\{\d\}/.test(en))TP.push({re:new RegExp('^'+en.split(/\{\d\}/).map(esc).join('(.+?)')+'$'),row:p});else EX[en]=p});
+let LG=ld('isoko_lang')||(['fr','de','es','rw'].includes((navigator.language||'en').slice(0,2))?(navigator.language||'en').slice(0,2):'en');
+function tc(c){const i=LI[LG],e=EX[c];if(e)return e[i]||c;
+for(const t of TP){const x=c.match(t.re);if(x&&t.row[i]&&!x.slice(1).some(v=>/[.?!]\s/.test(v)))return t.row[i].replace(/\{(\d)\}/g,(q,n)=>tc(x[n]))}
+if(c.includes(' · '))return c.split(' · ').map(tc).join(' · ');
+const ps=c.match(/[^.?!]+[.?!]+\s*|[^.?!]+$/g);
+if(ps&&ps.length>1){let ch=0;const o=ps.map(p=>{const q=p.trim(),r=tc(q);if(r!==q)ch=1;return r}).join(' ');return ch?o:c}
+return c}
+function tr(s){if(LG==='en')return s;const m=s.match(/^(\s*)([\s\S]*?)(\s*)$/);if(!m[2])return s;const r=tc(m[2]);return r===m[2]?s:m[1]+r+m[3]}
+function tn(n){const v=tr(n.nodeValue);if(v!==n.nodeValue)n.nodeValue=v}
+function apply(root){if(LG==='en')return;
+if(root.nodeType===3){tn(root);return}
+const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),L=[];let n;while(n=w.nextNode())L.push(n);
+L.forEach(n=>{const p=n.parentNode&&n.parentNode.nodeName;if(p!=='SCRIPT'&&p!=='STYLE')tn(n)});
+if(root.querySelectorAll)root.querySelectorAll('[placeholder],[aria-label]').forEach(e=>['placeholder','aria-label'].forEach(a=>{const v=e.getAttribute(a);if(v){const t=tr(v);if(t!==v)e.setAttribute(a,t)}}))}
+function setLang(l){LG=l;sv('isoko_lang',l);document.documentElement.lang=l;$('lang').value=l;$('tc').textContent='Customer';$('tb').textContent='Business';draw()}
+new MutationObserver(ms=>{if(LG==='en')return;ms.forEach(m=>{if(m.type==='characterData')tn(m.target);else m.addedNodes.forEach(n=>apply(n))})}).observe(document.body,{childList:true,subtree:true,characterData:true});
+$('lang').value=LG;document.documentElement.lang=LG;apply(document.body);
+const THEMES=['auto','light','dark'];let theme=ld('isoko_theme')||'auto';
+function applyTheme(){if(theme==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',theme);const b=$('th');if(b){b.textContent=theme==='dark'?'🌙':theme==='light'?'☀️':'🌓';b.title='Theme: '+theme}}
+function cycleTheme(){theme=THEMES[(THEMES.indexOf(theme)+1)%THEMES.length];sv('isoko_theme',theme);applyTheme()}
+function flip(id){const o=orders.find(o=>String(o.id)===String(id));if(!o)return;o.done=!o.done;saveOrder(o);draw()}
+function pickPhoto(inp){newItemFile=inp.files&&inp.files[0]||null;draw()}
+async function addItem(){const n=$('ni').value.trim(),p=parseInt($('np').value,10);
+if(!n||!Number.isFinite(p)||p<1){$('ne').textContent='Enter an item name and a price above 0.';return}
+const f=newItemFile;if(!f){$('ne').textContent='Please add a real photo of the product.';return}
+const d=await readImg(f);if(!d){$('ne').textContent='Could not read that photo. Try another.';return}
+const id=biz+'_'+Date.now().toString(36);saveImg(id,d);D[biz].items.push([cl(n),p,id]);newItemFile=null;delete draft.ni;delete draft.np;saveBiz(biz);draw()}
+function bus(){if(!authed)return login();biz=authed;const B=D[biz],mine=orders.filter(o=>o.biz===biz);if(bview==='h')return bnav(B)+hist(B,mine);
+return `${bnav(B)}
+${[['Waiting to be served',mine.filter(o=>!o.fin&&!o.ns)],['Completed',mine.filter(o=>o.fin||o.ns)]].map(([t,L])=>'<h2>'+t+' ('+L.length+')</h2>'+(L.length?L.map(o=>`<div class="card"><div class="row"><b>Order #${o.id}</b><span class="tag ${(o.done||o.fin)&&!o.ns?'ok':''}">${o.ns?'No-show':o.fin?'Completed':o.done?'Ready':'New'}</span></div><p>${o.l}</p><p class="mute">${R(o.total)} · ${o.mode==='deliver'?'Delivery':B.on} · ${o.pay==='air'?'Airtel Money':o.pay==='num'?'MoMo number':o.pay==='code'?'MoMo Pay code':o.pay==='card'?'Card':'Cash'}${o.code?' · Code '+o.code:''}</p><p class="mute">Isoko commission (${COM}%): ${R(Math.round(o.total*COM/100))} · You receive ${R(o.total-Math.round(o.total*COM/100))}</p><div style="height:8px"></div>${o.fin?'':`<button class="btn sm line" onclick="flip('${o.id}')">${o.done?'Mark as new':'Mark as ready'}</button>`}${o.pay==='cash'&&!o.ns&&!o.fin?`<button class="btn sm line" style="margin-left:8px" onclick="noShow('${o.id}')">Mark no-show</button>`:''}</div>`).join(''):'<div class="card mute">'+(t==='Completed'?'Nothing completed yet.':'No orders waiting. Place one on the Customer tab and it will appear here.')+'</div>')).join('')}
+<h2>Cash rules</h2><div class="card"><label class="row"><span>Accept cash</span><input id="cc" type="checkbox" ${B.cash!==false?'checked':''} style="width:auto"></label><input id="cl" inputmode="numeric" placeholder="Max cash delivery order (RWF)" value="${B.limit??10000}"><p class="mute">On-site orders can always be paid in cash. Delivery orders above this amount must be prepaid by mobile money. Customers you mark as no-show must prepay too.</p><p id="cr" class="mute" role="alert"></p><button class="btn" onclick="saveCash()">Save cash rules</button></div>
+<h2>Verify a customer</h2><div class="card"><p class="mute">For on-site orders, ask the customer to show their code.</p><button id="cb" class="btn alt" onclick="startScan()" style="margin-bottom:8px">Scan with camera</button><video id="cam" playsinline muted hidden style="width:100%;border-radius:12px;margin-bottom:8px"></video><input id="vc" placeholder="Code, e.g. ISO-1234" autocapitalize="characters"><p id="vr" class="mute" role="alert"></p><button class="btn" onclick="verify()">Check code</button></div>
+<h2>Your items</h2>
+${B.items.map((it,i)=>`<div class="card row"><div class="row" style="justify-content:flex-start;gap:10px">${pic(it).replace('class="pic"','class="pic th"')}<div><b>${it[0]}</b><p class="mute">${R(it[1])}</p></div></div><button class="btn sm line" onclick="chgPhoto(${i})">${it[2]&&IM[it[2]]?'Change photo':'Add photo'}</button></div>`).join('')}
+<div class="card"><b>Add an item</b><input id="ni" placeholder="Item name"><input id="np" inputmode="numeric" placeholder="Price in RWF"><p class="mute">Product photo (required)</p><input id="nf" type="file" accept="image/*" onchange="pickPhoto(this)">${newItemFile?'<p class="mute">'+cl(newItemFile.name)+'</p>':''}<p id="ne" class="mute" role="alert"></p><button class="btn" onclick="addItem()">Add item</button></div>
+<h2>Your QR code</h2><div class="card"><p class="mute">Print this and display it. Customers scan it to open ${B.name}.</p>${qr(biz)}</div>
+<h2>Get paid</h2><div class="card"><p class="mute">Customer payments go to these automatically. Customers never type them. Keep at least one.</p><input id="pn" inputmode="tel" placeholder="MoMo number" value="${B.pm.num}"><input id="pc" inputmode="numeric" placeholder="MoMo Pay code" value="${B.pm.code}"><input id="pa" inputmode="tel" placeholder="Airtel Money number (072 or 073)" value="${B.pm.air||''}"><input id="pk" placeholder="Card" value="${B.pm.card}"><p id="pme" class="mute" role="alert"></p><button class="btn" onclick="savePm()">Save payment methods</button><p class="mute">In the real app these go straight to the payment provider. Isoko never stores raw bank or card details.</p></div>`}
+applyTheme();
+draw();
+</script>
+<script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))</script>
+</body>
+</html>

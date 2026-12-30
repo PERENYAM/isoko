@@ -1,0 +1,50 @@
+{
+  "biz": {
+    "bistro": {
+      "name": "Kigali Bistro",
+      "type": "Restaurant",
+      "email": "bistro@demo.rw",
+      "pw": "54561f85767d4abecaff8e212e95c5851a404a63cdf0a1165f35142ffc28765a",
+      "pm": {
+        "num": "078 100 2000",
+        "code": "123456",
+        "air": "072 300 4000",
+        "card": ""
+      },
+      "on": "Dine in",
+      "cash": true,
+      "limit": 10000,
+      "items": "[[\"Goat brochettes plate\", 4500], [\"Isombe with rice\", 3500], [\"Grilled tilapia\", 7000], [\"Passion fruit juice\", 1500], [\"Rwandan coffee\", 1200]]",
+      "subscriptionStatus": "demo_active",
+      "subscriptionPaymentMode": "seed_demo",
+      "subscriptionStartedAt": "2026-01-01T00:00:00.000Z",
+      "subscriptionExpiresAt": "2027-01-01T00:00:00.000Z",
+      "registrationFeeRwf": 50000,
+      "commissionRate": 5,
+      "createdAt": "2026-01-01T00:00:00.000Z"
+    },
+    "market": {
+      "name": "Nyabugogo Fresh Market",
+      "type": "Supermarket",
+      "email": "market@demo.rw",
+      "pw": "bed5f6a42c9911986640161fe2934cb16fed6bcb2b03eb5a440b08db897dba0f",
+      "pm": {
+        "num": "078 200 3000",
+        "code": "654321",
+        "air": "072 400 5000",
+        "card": "Card ending 4242"
+      },
+      "on": "Pick up in store",
+      "cash": true,
+      "limit": 10000,
+      "items": "[[\"Tomatoes, 1 kg\", 1200], [\"Rice, 5 kg\", 8500], [\"Milk, 1 litre\", 900], [\"Eggs, tray of 30\", 4800], [\"Cooking oil, 3 litres\", 7500]]",
+      "subscriptionStatus": "demo_active",
+      "subscriptionPaymentMode": "seed_demo",
+      "subscriptionStartedAt": "2026-01-01T00:00:00.000Z",
+      "subscriptionExpiresAt": "2027-01-01T00:00:00.000Z",
+      "registrationFeeRwf": 50000,
+      "commissionRate": 5,
+      "createdAt": "2026-01-01T00:00:00.000Z"
+    }
+  }
+}
