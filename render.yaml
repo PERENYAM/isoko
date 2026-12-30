@@ -1,0 +1,17 @@
+# Render Blueprint for the public Isoko demo (https://render.com/docs/blueprint-spec).
+# NODE_ENV is set to "demo" (not "production") on purpose: the hosted demo keeps the
+# unauthenticated, write-enabled prototype API. Production mode disables writes until
+# real authentication exists. See README "Current limitations".
+services:
+  - type: web
+    name: isoko
+    runtime: node
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: demo
+      - key: TRUST_PROXY
+        value: "1"

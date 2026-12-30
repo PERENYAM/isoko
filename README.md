@@ -70,6 +70,26 @@ These are demonstration accounts only. Replace them before any public deployment
 - Atomic JSON writes create the data directory if missing and flush pending writes on shutdown.
 - Security headers (`X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`) and the existing write rate limit now prunes stale entries.
 
+## Deploy a live demo (Render)
+
+The repo ships a Render Blueprint (`render.yaml`) that runs the full Express API and static app on Render's free tier.
+
+1. Open <https://render.com/deploy?repo=https://github.com/PERENYAM/isoko> (or in Render: **New + → Blueprint** and pick this repository).
+2. Sign in with GitHub and approve the Blueprint. Render creates a web service named `isoko`, runs `npm ci --omit=dev` and starts it with `npm start`.
+3. When the deploy is live, Render shows a URL like `https://isoko-xxxx.onrender.com`. Open it — QR deep links and the app use the current origin automatically.
+
+Blueprint settings and why:
+
+- `NODE_ENV=demo` keeps the write-enabled prototype API. `NODE_ENV=production` intentionally returns 503 for all writes until real authentication exists.
+- `TRUST_PROXY=1` makes the write rate limit apply per visitor IP instead of per Render proxy.
+- `healthCheckPath: /api/health`.
+
+Demo-host caveats:
+
+- **Public and unauthenticated:** anyone with the URL can read and change the demo data. Keep fake data only.
+- **Ephemeral storage:** the JSON data file lives on the instance's temporary disk and resets on redeploy or restart (a paid persistent disk is required to keep data).
+- **Free tier sleeps:** the service spins down after ~15 minutes idle, so the first visit may take up to a minute. The browser then falls back to local-only mode until the server wakes.
+
 ## Project layout
 
 ```text
@@ -83,6 +103,7 @@ public/
 server/
   server.js        Express API and static web server
   seed.json        Demo business data
+render.yaml        Render Blueprint for the hosted demo
 ```
 
 ## Current limitations — do not treat as production-ready
@@ -112,5 +133,6 @@ server/
 - `DATA_FILE`: persistent JSON file path for prototype development.
 - `ALLOWED_ORIGIN`: explicit allowed origin. Required in production; wildcard is rejected.
 - `NODE_ENV=production`: enables production-safe read-only API mode until authentication is implemented.
+- `TRUST_PROXY=1`: trust one reverse-proxy hop (for hosts like Render) so rate limiting uses the client IP.
 
 Do not expose provider credentials in `public/` or commit secrets to source control.
