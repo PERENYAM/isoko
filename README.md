@@ -90,20 +90,50 @@ Demo-host caveats:
 - **Ephemeral storage:** the JSON data file lives on the instance's temporary disk and resets on redeploy or restart (a paid persistent disk is required to keep data).
 - **Free tier sleeps:** the service spins down after ~15 minutes idle, so the first visit may take up to a minute. The browser then falls back to local-only mode until the server wakes.
 
+## Deploy split: Cloudflare Pages (front-end) + Vercel (API)
+
+The static app in `public/` can run on Cloudflare Pages while the API runs as a Vercel serverless function backed by Upstash Redis (free tier). `vercel.json` rewrites `/api/*` to `api/index.js`, which hands requests to the same Express app from `server/server.js`.
+
+**1. Vercel (API)**
+
+1. In Vercel: **Add New → Project**, import `PERENYAM/isoko`. Framework Preset: *Other*; Root Directory: `./`; leave Build Command and Output Directory empty.
+2. In the project's **Storage** tab, add **Upstash for Redis** (Marketplace, free plan). Vercel injects `KV_REST_API_URL` and `KV_REST_API_TOKEN` automatically (the server also accepts `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`).
+3. In **Settings → Environment Variables** add:
+   - `ISOKO_DEMO=1` — Vercel forces `NODE_ENV=production`; this keeps the write-enabled prototype API (otherwise writes return 503 by design).
+   - `TRUST_PROXY=1` — per-visitor-IP write rate limiting.
+   - `ALLOWED_ORIGIN=https://<your-project>.pages.dev` — optional; demo mode defaults to `*`. Set it to your Pages domain to restrict CORS.
+4. Deploy. `https://<your-project>.vercel.app/api/health` should return `{"ok":true,"storage":"kv"}`.
+
+**2. Cloudflare Pages (front-end)**
+
+1. Cloudflare dashboard → **Workers & Pages → Create → Pages → Connect to Git** → pick `PERENYAM/isoko`.
+2. Framework preset: *None*; Build command: leave empty; Build output directory: `public`. Save and Deploy → you get `https://<your-project>.pages.dev`.
+3. Point the front-end at the API: set `window.ISOKO_API = 'https://<your-project>.vercel.app';` in `public/config.js` and commit/push. Pages rebuilds automatically.
+
+Notes:
+
+- The browser calls the Vercel API cross-origin; the API answers CORS preflights and sends `Access-Control-Allow-Origin` (controlled by `ALLOWED_ORIGIN`).
+- KV storage holds one JSON value per collection (`isoko:biz`, `isoko:orders`, `isoko:flags`, `isoko:img`). Each write is read-modify-write — fine for a demo, not race-safe under heavy concurrent writes.
+- On Vercel without KV env vars the server falls back to a per-instance `/tmp` file that is not shared between instances — configure Upstash for a working live demo.
+- QR deep links and the service worker keep working on Pages: QR links use the page's own origin, and the service worker only caches same-origin assets.
+
 ## Project layout
 
 ```text
 public/
   index.html       Customer and business application
   api-db.js        Client for the prototype REST API
-  config.js        API host configuration
+  config.js        API host configuration (ISOKO_API for split hosting)
   sw.js            Service worker
   manifest.webmanifest and icons
   vendor/          Vendored qrcode-generator 1.4.4 and jsQR 1.4.0 (local, no CDN)
 server/
-  server.js        Express API and static web server
+  server.js        Express API and static web server (JSON file or Upstash KV storage)
   seed.json        Demo business data
-render.yaml        Render Blueprint for the hosted demo
+api/
+  index.js         Vercel serverless entry that forwards /api/* to the Express app
+vercel.json        Rewrites for the Vercel serverless API
+render.yaml        Render Blueprint for the single-host hosted demo
 ```
 
 ## Current limitations — do not treat as production-ready
@@ -112,7 +142,7 @@ render.yaml        Render Blueprint for the hosted demo
 - **Commission is accounting only.** The app calculates 5% but does not split, collect, or remit the commission automatically.
 - **Annual renewal is not yet a payment workflow.** New registrations receive demo start/expiry dates. A renewal payment page, reminders, grace period, suspension rules, and provider webhook verification remain to be implemented.
 - **Authentication is not production-grade.** Browser-side SHA-256 password handling is not suitable for production authentication. The API has no user/session authorization or per-business access control. Production API writes are therefore blocked as a precaution, but production reads and the demo frontend must also be replaced with a properly authenticated service before launch.
-- **Storage is a JSON file.** Use PostgreSQL with migrations, transactions, backups, and audit history before launch.
+- **Storage is a JSON file or one Redis value per collection.** Writes are read-modify-write and can overwrite concurrent changes. Use PostgreSQL with migrations, transactions, backups, and audit history before launch.
 - **Business QR deep links** depend on the application being hosted at the same origin as the generated QR code. Configure and test the final public domain before printing codes.
 - **No production approval is implied.** Complete security review, provider onboarding, legal/privacy work, and end-to-end testing before accepting real customer funds.
 
@@ -133,6 +163,8 @@ render.yaml        Render Blueprint for the hosted demo
 - `DATA_FILE`: persistent JSON file path for prototype development.
 - `ALLOWED_ORIGIN`: explicit allowed origin. Required in production; wildcard is rejected.
 - `NODE_ENV=production`: enables production-safe read-only API mode until authentication is implemented.
+- `ISOKO_DEMO=1`: keeps the write-enabled demo API even when `NODE_ENV=production` (needed on Vercel, which forces production mode).
+- `KV_REST_API_URL` + `KV_REST_API_TOKEN` (or `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`): store collections in Upstash Redis instead of the local JSON file (used by the Vercel serverless API).
 - `TRUST_PROXY=1`: trust one reverse-proxy hop (for hosts like Render) so rate limiting uses the client IP.
 
 Do not expose provider credentials in `public/` or commit secrets to source control.

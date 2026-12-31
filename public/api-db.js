@@ -5,7 +5,7 @@
 // storing data in this browser only (localStorage).
 (function () {
   if (window.claude) return;
-  const base = (window.ISOKO_API || '') + '/api';
+  const base = (window.ISOKO_API || '').replace(/\/+$/, '') + '/api';
   const subs = {};
   const seen = {};
   let timer = null;
