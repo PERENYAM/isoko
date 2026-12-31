@@ -104,11 +104,17 @@ The static app in `public/` can run on Cloudflare Pages while the API runs as a 
    - `ALLOWED_ORIGIN=https://<your-project>.pages.dev` — optional; demo mode defaults to `*`. Set it to your Pages domain to restrict CORS.
 4. Deploy. `https://<your-project>.vercel.app/api/health` should return `{"ok":true,"storage":"kv"}`.
 
-**2. Cloudflare Pages (front-end)**
+**2. Cloudflare front-end (choose one)**
+
+*Option A — Cloudflare Pages (static only, needs `ISOKO_API`):*
 
 1. Cloudflare dashboard → **Workers & Pages → Create → Pages → Connect to Git** → pick `PERENYAM/isoko`.
 2. Framework preset: *None*; Build command: leave empty; Build output directory: `public`. Save and Deploy → you get `https://<your-project>.pages.dev`.
 3. Point the front-end at the API: set `window.ISOKO_API = 'https://<your-project>.vercel.app';` in `public/config.js` and commit/push. Pages rebuilds automatically.
+
+*Option B — Cloudflare Worker + static assets (same-origin, no `ISOKO_API` change):*
+
+The repo includes `worker.js` and `wrangler.toml`. A Worker named `isoko` connected to this repo serves `public/` as static assets and proxies `/api/*` to `API_ORIGIN` (set in `wrangler.toml` `[vars]`), so the front-end and API appear same-origin — no CORS, no `config.js` edit. Open the Worker's `https://isoko.<your-subdomain>.workers.dev` URL.
 
 Notes:
 
@@ -132,6 +138,8 @@ server/
   seed.json        Demo business data
 api/
   index.js         Vercel serverless entry that forwards /api/* to the Express app
+worker.js          Cloudflare Worker entry (static assets + /api proxy to the Vercel API)
+wrangler.toml      Cloudflare Worker configuration for worker.js
 vercel.json        Rewrites for the Vercel serverless API
 render.yaml        Render Blueprint for the single-host hosted demo
 ```

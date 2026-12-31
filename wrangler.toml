@@ -1,0 +1,14 @@
+# Cloudflare Worker (with static assets) for the Isoko front-end.
+# - Serves ./public directly from Cloudflare's edge.
+# - Proxies /api/* to the Vercel serverless API so the app stays same-origin (no CORS/config needed).
+# Deploy from the Cloudflare dashboard (Workers Builds -> connected Git repo) or `npx wrangler deploy`.
+name = "isoko"
+main = "worker.js"
+compatibility_date = "2025-12-01"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[vars]
+API_ORIGIN = "https://isoko-perenyams-projects.vercel.app"
